@@ -1,0 +1,202 @@
+#!/bin/bash
+# packages.yaml hash: {{ include ".chezmoidata/packages.yaml" | sha256sum }}
+set -euo pipefail
+
+show_help() {
+  cat <<'USAGE'
+Usage: arch-install-packages.sh [--dry-run]
+
+Synchronize packages declared in chezmoi data with the current Arch Linux system.
+Use --dry-run (or CHEZMOI_DRY_RUN=true / ARCH_INSTALL_PACKAGES_DRY_RUN=1) to print
+only the install/remove commands that would run.
+USAGE
+}
+
+array_to_json() {
+  if (($# == 0)); then
+    printf '[]'
+  else
+    printf '%s\n' "$@" | sed '/^$/d' | sort -u | jq -R . | jq -s .
+  fi
+}
+
+# Respect chezmoi dry-run mode and optional override flag.
+dry_run=0
+if [[ "${CHEZMOI_DRY_RUN:-false}" == "true" ]] || [[ "${ARCH_INSTALL_PACKAGES_DRY_RUN:-0}" == "1" ]]; then
+  dry_run=1
+fi
+
+while (($#)); do
+  case "$1" in
+    --dry-run)
+      dry_run=1
+      ;;
+    -h|--help)
+      show_help
+      exit 0
+      ;;
+    *)
+      echo "Unknown argument: $1" >&2
+      echo >&2
+      show_help >&2
+      exit 1
+      ;;
+  esac
+  shift
+done
+
+if ! command -v chezmoi >/dev/null 2>&1; then
+  echo "chezmoi command not found" >&2
+  exit 1
+fi
+
+if ! command -v jq >/dev/null 2>&1; then
+  echo "jq is required to parse chezmoi data" >&2
+  exit 1
+fi
+
+chezmoi_data=$(chezmoi data)
+
+readarray -t pacman_desired < <(printf '%s' "$chezmoi_data" | jq -r '.packages.arch.pacman[]?' | sed '/^$/d' | sort -u)
+readarray -t aur_desired < <(printf '%s' "$chezmoi_data" | jq -r '.packages.arch.aur[]?' | sed '/^$/d' | sort -u)
+
+state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/chezmoi"
+state_file="$state_dir/arch-install-packages.json"
+
+state_loaded=0
+previous_pacman=()
+previous_aur=()
+if [[ -f "$state_file" ]]; then
+  state_loaded=1
+  readarray -t previous_pacman < <(jq -r '.pacman[]?' "$state_file" | sed '/^$/d' | sort -u)
+  readarray -t previous_aur < <(jq -r '.aur[]?' "$state_file" | sed '/^$/d' | sort -u)
+else
+  previous_pacman=(${pacman_desired[@]})
+  previous_aur=(${aur_desired[@]})
+fi
+
+# Gather current installed package sets if pacman is available.
+pacman_available=0
+current_pacman=()
+current_aur=()
+if command -v pacman >/dev/null 2>&1; then
+  pacman_available=1
+  readarray -t current_pacman < <(pacman -Qqen 2>/dev/null || true)
+  readarray -t current_aur < <(pacman -Qqem 2>/dev/null || true)
+else
+  echo "pacman not found, skipping package synchronization" >&2
+fi
+
+build_set() {
+  local -n _map=$1
+  shift
+  _map=()
+  local item
+  for item in "$@"; do
+    _map["$item"]=1
+  done
+}
+
+# Build lookup maps.
+declare -A current_pacman_map=()
+declare -A current_aur_map=()
+if (( pacman_available )); then
+  build_set current_pacman_map "${current_pacman[@]}"
+  build_set current_aur_map "${current_aur[@]}"
+fi
+
+declare -A desired_pacman_map=()
+declare -A desired_aur_map=()
+build_set desired_pacman_map "${pacman_desired[@]}"
+build_set desired_aur_map "${aur_desired[@]}"
+
+declare -A previous_pacman_map=()
+declare -A previous_aur_map=()
+build_set previous_pacman_map "${previous_pacman[@]}"
+build_set previous_aur_map "${previous_aur[@]}"
+
+dry_run_echo() {
+  printf 'Dry run:'
+  printf ' %q' "$@"
+  printf '\n'
+}
+
+run_cmd() {
+  if ((dry_run)); then
+    dry_run_echo "$@"
+  else
+    "$@"
+  fi
+}
+
+# Determine desired installs (missing from current install set).
+pacman_to_install=()
+if (( pacman_available )); then
+  for pkg in "${pacman_desired[@]}"; do
+    if [[ -z ${current_pacman_map["$pkg"]:-} ]]; then
+      pacman_to_install+=("$pkg")
+    fi
+  done
+fi
+
+aur_to_install=()
+if (( pacman_available )); then
+  for pkg in "${aur_desired[@]}"; do
+    if [[ -z ${current_aur_map["$pkg"]:-} ]]; then
+      aur_to_install+=("$pkg")
+    fi
+  done
+fi
+
+# Determine removals based on packages removed from desired since last run.
+pacman_to_remove=()
+if (( pacman_available )); then
+  for pkg in "${!previous_pacman_map[@]}"; do
+    if [[ -z ${desired_pacman_map["$pkg"]:-} && -n ${current_pacman_map["$pkg"]:-} ]]; then
+      pacman_to_remove+=("$pkg")
+    fi
+  done
+fi
+
+aur_to_remove=()
+if (( pacman_available )); then
+  for pkg in "${!previous_aur_map[@]}"; do
+    if [[ -z ${desired_aur_map["$pkg"]:-} && -n ${current_aur_map["$pkg"]:-} ]]; then
+      aur_to_remove+=("$pkg")
+    fi
+  done
+fi
+
+# Execute actions.
+if (( pacman_available )); then
+  if (( ${#pacman_to_install[@]} )); then
+    run_cmd sudo pacman -S --needed --noconfirm "${pacman_to_install[@]}"
+  fi
+  if (( ${#pacman_to_remove[@]} )); then
+    run_cmd sudo pacman -Rs --noconfirm "${pacman_to_remove[@]}"
+  fi
+fi
+
+if (( pacman_available )); then
+  if (( ${#aur_to_install[@]} )) || (( ${#aur_to_remove[@]} )); then
+    aur_helper="${AUR_HELPER:-yay}"
+    if command -v "${aur_helper}" >/dev/null 2>&1; then
+      if (( ${#aur_to_install[@]} )); then
+        run_cmd "${aur_helper}" -S --needed --noconfirm "${aur_to_install[@]}"
+      fi
+      if (( ${#aur_to_remove[@]} )); then
+        run_cmd "${aur_helper}" -Rns --noconfirm "${aur_to_remove[@]}"
+      fi
+    else
+      echo "${aur_helper} not found, skipping AUR synchronization" >&2
+    fi
+  fi
+fi
+
+# Update state file with the current desired lists when not in dry-run.
+if ((!dry_run)); then
+  mkdir -p "$state_dir"
+  pac_json=$(array_to_json "${pacman_desired[@]}")
+  aur_json=$(array_to_json "${aur_desired[@]}")
+  jq -n --argjson pac "$pac_json" --argjson aur "$aur_json" '{pacman:($pac // []), aur:($aur // [])}' > "$state_file"
+fi

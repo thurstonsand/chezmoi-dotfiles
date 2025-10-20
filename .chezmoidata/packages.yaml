@@ -1,0 +1,58 @@
+# Packages managed declaratively via chezmoi.
+# Add Arch Linux repo packages to the pacman list and AUR packages to the aur list.
+packages:
+  arch:
+    pacman:
+      - 1password-beta
+      - 1password-cli
+      - aether
+      - brightnessctl
+      - btop
+      - chezmoi
+      # - cursor-bin
+      - direnv
+      - docker
+      - docker-buildx
+      - docker-compose
+      - eza
+      - fzf
+      - ghostty
+      - git
+      - github-cli
+      - imagemagick
+      - jq
+      - lazydocker
+      - lazygit
+      - less
+      - libreoffice-fresh
+      - localsend-bin
+      - mise
+      - mpv
+      - neovim
+      - obsidian
+      - omarchy-chromium
+      - omarchy-nvim
+      - opencode
+      - ripgrep
+      - rust
+      - signal-desktop
+      - starship
+      - telegram-desktop
+      - tldr
+      - tree
+      - ttf-meslo-nerd
+      - unzip
+      - visual-studio-code-bin
+      - vivaldi
+      - vivaldi-ffmpeg-codecs
+      - yay
+      - yt-dlp
+      - zed
+      - zoxide
+    aur:
+      - bazecor
+      - codeql
+      - dislocker
+      - google-chrome
+      - grype-bin
+      - qt6-heic-image-plugin

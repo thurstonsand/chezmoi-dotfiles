@@ -1,0 +1,29 @@
+# All the default Omarchy aliases and functions
+# (don't mess with these directly, just overwrite them here!)
+source ~/.local/share/omarchy/default/bash/rc
+
+# Add your own exports, aliases, and functions here.
+#
+# Make an alias for invoking commands you use constantly
+# alias p='python'
+
+. "$HOME/.local/share/../bin/env"
+#export PATH="$PATH:$HOME/Code/ask"
+ask() {
+  local key
+  key=$(op read --no-newline "op://Private/OpenRouter API Key/credential")
+  OPENROUTER_API_KEY="$key" command $HOME/Code/ask/ask "$@"
+}
+
+alias vim=nvim
+alias codex="codex --search"
+alias zed="uwsm app -- zeditor"
+
+# direnv
+eval "$(direnv hook bash)"
+
+# chezmoi
+eval "$(chezmoi completion bash)"
+
+# opencode
+export PATH=/home/thurstonsand/.opencode/bin:$PATH

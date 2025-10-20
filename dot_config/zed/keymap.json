@@ -1,0 +1,94 @@
+// Zed keymap
+//
+// For information on binding keys, see the Zed
+// documentation: https://zed.dev/docs/key-bindings
+//
+// To see the default key bindings run `zed: open default keymap`
+// from the command palette.
+[
+  {
+    "context": "Editor",
+    "bindings": {
+      "ctrl-alt-super-r": "workspace::ToggleRightDock"
+    }
+  },
+  {
+    "context": "Workspace",
+    "bindings": {
+      "shift shift": "file_finder::Toggle"
+    }
+  },
+  {
+    "context": "Editor && vim_mode == insert",
+    "bindings": {
+      // "j k": "vim::NormalBefore"
+    }
+  },
+  {
+    "context": "Editor",
+    "bindings": {
+      "super-shift-c": "editor::CopyAndTrim"
+    }
+  },
+  // {
+  //   "bindings": {
+  //     "cmd-shift-c": null
+  //   }
+  // },
+  {
+    "bindings": {
+      "ctrl-alt-cmd-g": [
+        "task::Spawn",
+        { "task_name": "LazyGit", "reveal_target": "center" }
+      ]
+    }
+  },
+  {
+    "context": "Editor",
+    "bindings": {
+      "super-c": "editor::Copy"
+    }
+  },
+  {
+    "context": "ProjectPanel",
+    "bindings": {
+      "super-c": "project_panel::Copy"
+    }
+  },
+  {
+    "context": "KeymapEditor",
+    "bindings": {
+      "super-c": "keymap_editor::CopyAction"
+    }
+  },
+  {
+    "context": "AgentPanel > Markdown",
+    "bindings": {
+      "super-c": "markdown::CopyAsMarkdown"
+    }
+  },
+  {
+    "context": "VariableList",
+    "bindings": {
+      "super-c": "variable_list::CopyVariableValue"
+    }
+  },
+  {
+    "context": "Editor",
+    "bindings": {
+      "super-v": "editor::Paste"
+    }
+  },
+  {
+    "context": "ProjectPanel",
+    "bindings": {
+      "super-v": "project_panel::Paste"
+    }
+  },
+  {
+    "context": "(Editor && mode == full)",
+    "bindings": {
+      "alt-super-k": "agent::QuoteSelection"
+    }
+  }
+]

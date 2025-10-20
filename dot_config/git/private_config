@@ -1,0 +1,35 @@
+[color]
+  ui = "auto"
+
+[alias]
+	co = checkout
+	br = branch
+	ci = commit
+	st = status
+[pull]
+	rebase = true
+[push]
+  autoSetupRemote = true
+  default = simple
+[init]
+	defaultBranch = main
+[user]
+	name = Thurston Sandberg
+	email = thurstonsand@gmail.com
+	signingkey = ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIF6GpY+hdZp60Fbnk9B03sntiJRx7OgLwutV5vJpV6P+
+[rebase]
+	autoStash = true
+[gpg]
+	format = ssh
+[gpg "ssh"]
+	program = /opt/1Password/op-ssh-sign
+[commit]
+	gpgsign = true
+[credential "https://gist.github.com"]
+	helper = ""
+	helper = "gh auth git-credential"
+[credential "https://github.com"]
+	helper = ""
+	helper = "gh auth git-credential"
+[tag]
+  gpgsign = true
